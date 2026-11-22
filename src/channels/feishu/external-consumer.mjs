@@ -171,7 +171,7 @@ export function normalizeExternalCard(event, { botId, appId, fingerprint }) {
       ...present('action', optionalCardText(action.name) ?? optionalCardText(action.tag)),
       ...cardObject('value', action.value),
       ...cardObject('formValue', action.form_value),
-      ...present('inputValue', action.input_value),
+      ...present('inputValue', optionalCardText(action.input_value)),
       // Selects keep the standalone bridge's scalar/array semantics.
       ...(action.option === undefined ? {} : { option: callbackSingleOption(action.option) }),
       ...(action.options === undefined

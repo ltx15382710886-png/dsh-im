@@ -298,6 +298,11 @@ test('card action and input text survive beyond identifier length without becomi
   assert.equal(evidence.card.inputValue.length, 600);
   input.action.tag = 'a'.repeat(16001);
   assert.throws(() => normalizedCard(input), { code: 'invalid-inbound' });
+  input.action.tag = 'valid';
+  input.action.input_value = 'b'.repeat(16001);
+  assert.throws(() => normalizedCard(input), { code: 'invalid-inbound' });
+  input.action.input_value = { value: 'not free text' };
+  assert.throws(() => normalizedCard(input), { code: 'invalid-inbound' });
 });
 
 test('card evidence is deep frozen so a journal reader cannot rewrite nested values', () => {
