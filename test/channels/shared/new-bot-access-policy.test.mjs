@@ -9,8 +9,8 @@ import { deriveTelegramBotIdentity, TelegramConfigStore } from '../../../src/cha
 import { createAccessPolicy, createAccessPolicyScope } from '../../../src/channels/shared/access-policy.mjs';
 import { evaluateInboundAccess } from '../../../src/channels/shared/inbound-access.mjs';
 
-for (const channel of ['feishu', 'qq', 'telegram']) {
-  test(`${channel} enforces new-bot defaults while preserving saved policies and legacy migration`, async (t) => {
+for (const channel of ['feishu']) {
+  test(`${channel} opens new bot messages and commands while preserving saved policies and legacy migration`, async (t) => {
     const dataDir = await mkdtemp(join(tmpdir(), `dsh-new-access-${channel}-`));
     t.after(() => rm(dataDir, { recursive: true, force: true }));
     const path = join(dataDir, 'workspaces.json');

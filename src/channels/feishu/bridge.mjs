@@ -1,3 +1,4 @@
+import { callbackMultiOptionValues, callbackSingleOption, parseCallbackObject } from './card-callback.mjs';
 import { captureGroupHistory } from '../shared/group-history.mjs';
 import { BusyMessageDispatcher, canAutomaticallySteer } from '../shared/busy-message-dispatcher.mjs';
 import { isPermissionCommand, runPermissionCommand } from '../shared/permission-command.mjs';
@@ -438,64 +439,10 @@ function nonEmptyString(value) {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
-/** Accept SDK payload fields that may already be objects or JSON strings. */
+/** The shared parser, reduced to the empty object this bridge's call sites expect. */
 function callbackObject(value) {
-  if (value && typeof value === 'object' && !Array.isArray(value)) return value;
-  if (typeof value !== 'string' || !value.trim()) return {};
-  try {
-    const parsed = JSON.parse(value);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-/** Normalize a single-select value without corrupting valid commas in an id/path. */
-function callbackSingleOption(value) {
-  if (value === null || value === undefined) return null;
-  if (Array.isArray(value)) {
-    for (const entry of value) {
-      const selected = callbackSingleOption(entry);
-      if (selected !== null) return selected;
-    }
-    return null;
-  }
-  if (value && typeof value === 'object') {
-    if ('value' in value) return callbackSingleOption(value.value);
-    if ('option' in value) return callbackSingleOption(value.option);
-    return null;
-  }
-  if (typeof value !== 'string') return null;
-  const source = value.trim();
-  if (!source) return null;
-  if (source.startsWith('[') || source.startsWith('{') || source.startsWith('"')) {
-    try {
-      const parsed = JSON.parse(source);
-      if (parsed !== value) return callbackSingleOption(parsed);
-    } catch { /* plain value below */ }
-  }
-  return source;
-}
-
-/** Normalize multi-select values across current and legacy SDK shapes. */
-function callbackMultiOptionValues(value) {
-  if (value === null || value === undefined) return [];
-  if (Array.isArray(value)) return value.flatMap((entry) => callbackMultiOptionValues(entry));
-  if (value && typeof value === 'object') {
-    if ('value' in value) return callbackMultiOptionValues(value.value);
-    if ('option' in value) return callbackMultiOptionValues(value.option);
-    return [];
-  }
-  if (typeof value !== 'string') return [];
-  const source = value.trim();
-  if (!source) return [];
-  if (source.startsWith('[') || source.startsWith('{') || source.startsWith('"')) {
-    try {
-      const parsed = JSON.parse(source);
-      if (parsed !== value) return callbackMultiOptionValues(parsed);
-    } catch { /* plain value below */ }
-  }
-  return source.split(',').map((entry) => entry.trim()).filter(Boolean);
+  const parsed = parseCallbackObject(value);
+  return parsed.kind === 'object' ? parsed.value : {};
 }
 
 function validLastSeq(value) {

@@ -1,8 +1,8 @@
 {
   "name": "@xmanrui/dsh-im",
-  "version": "5.12.0",
+  "version": "5.10.0-andrew.1",
   "icon": "./assets/logo-plugin-message-link-gradient.webp",
-  "description": "把微信、飞书、企微、钉钉、QQ、Telegram、WhatsApp、Slack、Discord、Matrix接入DSH。 Connect Telegram, WhatsApp, Slack, Discord, Matrix, WeChat, Feishu, WeCom, DingTalk, and QQ to DSH.",
+  "description": "把飞书、企业微信接入 DSH。Connect Feishu and WeCom to DSH.",
   "keywords": [
     "deepseek-harness",
     "dsh",
@@ -13,17 +13,7 @@
     "chatbot",
     "feishu",
     "lark",
-    "wechat",
-    "wecom",
-    "dingtalk",
-    "qq",
-    "slack",
-    "telegram",
-    "discord",
-    "whatsapp",
-    "imessage",
-    "matrix",
-    "ai-office"
+    "wecom"
   ],
   "author": "xmanrui (https://github.com/xmanrui)",
   "license": "MIT",
@@ -110,12 +100,11 @@
     "prepublishOnly": "npm run build:full && node scripts/verify-package.mjs"
   },
   "engines": {
-    "node": ">=22.19"
+    "node": ">=22.19",
+    "dsh": "0.2.2-rc.1"
   },
   "dependencies": {
     "@matrix-org/olm": "3.2.15",
-    "@tencent-connect/qqbot-connector": "1.2.0",
-    "@tencent-connect/qqbot-nodejs": "1.0.4",
     "@wecom/aibot-node-sdk": "1.0.7",
     "dingtalk-stream": "2.1.4",
     "imapflow": "^2.0.5",

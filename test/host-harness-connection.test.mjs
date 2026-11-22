@@ -6,7 +6,7 @@ import { inject as hostInject } from '../plugin-src/host/index.mjs';
 import { toPosixPath } from './support/filesystem.mjs';
 
 const IM_CHANNELS = [
-  'weixin', 'feishu', 'dingtalk', 'wecom', 'qq',
+  'weixin', 'feishu', 'dingtalk', 'wecom',
   'slack', 'telegram', 'discord', 'whatsapp', 'matrix', 'wecom-app', 'imessage', 'email',
 ];
 

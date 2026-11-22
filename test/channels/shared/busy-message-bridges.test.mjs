@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { QqHarnessBridge } from '../../../src/channels/qq/qq-bridge.mjs';
 import { FeishuHarnessBridge } from '../../../src/channels/feishu/bridge.mjs';
 import { WeixinHarnessBridge } from '../../../src/channels/weixin/weixin-bridge.mjs';
 import { WecomHarnessBridge } from '../../../src/channels/wecom/wecom-bridge.mjs';
@@ -12,7 +11,7 @@ const shared = Object.fromEntries(await Promise.all([
   ['whatsapp', 'Whatsapp'], ['imessage', 'IMessage'], ['email', 'Email'], ['matrix', 'Matrix'],
 ].map(async ([channel, name]) => [channel,
   (await import(`../../../src/channels/${channel}/${channel}-bridge.mjs`))[`${name}HarnessBridge`]])));
-const channels = [...Object.keys(shared), 'qq', 'feishu', 'weixin', 'wecom', 'wecom-app', 'dingtalk'];
+const channels = [...Object.keys(shared), 'feishu', 'weixin', 'wecom', 'wecom-app', 'dingtalk'];
 const logger = { info() {}, warn() {}, error() {} };
 const deferred = () => {
   let resolve;
@@ -86,7 +85,6 @@ function fixture(channel, { mode = 'queue', canCommand = true } = {}) {
   const options = { harness, state, status, logger, accessPolicy, contextEnhancement };
   let bridge;
   if (shared[channel]) bridge = new shared[channel]({ ...options, bot: { sendText } });
-  if (channel === 'qq') bridge = new QqHarnessBridge({ ...options, ownerUserOpenid: '*', bot: { sendText } });
   if (channel === 'weixin') bridge = new WeixinHarnessBridge({ ...options, ownerUserId: 'actor',
     baseUrl: 'https://ilinkai.weixin.qq.com', token: 'fixture', api: { sendText,
       inboundImages: () => [], inboundFiles: () => [] } });
@@ -103,9 +101,6 @@ function fixture(channel, { mode = 'queue', canCommand = true } = {}) {
   function message(id, text, { actor = 'actor', group = false } = {}) {
     if (shared[channel]) return { messageId: id, content: text, senderId: actor, kind: group ? 'group' : 'direct',
       conversationId: 'chat', addressed: true, plainText: true, replyTarget: { id } };
-    if (channel === 'qq') return { messageId: id, content: text, senderId: actor, kind: group ? 'group' : 'c2c',
-      rawEventType: group ? 'GROUP_AT_MESSAGE_CREATE' : 'C2C_MESSAGE_CREATE', groupOpenid: 'chat',
-      replyTarget: { scope: group ? 'group' : 'c2c', targetId: group ? 'chat' : actor, msgId: id } };
     if (channel === 'weixin') return { message_id: id, message_type: 1, from_user_id: actor, context_token: 'context',
       item_list: [{ type: 1, text_item: { text } }] };
     if (channel === 'wecom') return { headers: { req_id: id }, body: { msgid: id, from: { userid: actor },

@@ -126,7 +126,7 @@ test('web keeps its one bilingual settings entry, including hosts without provid
     assert.equal(options.locale, 'dsh-im');
     const markup = renderToStaticMarkup(React.createElement(component));
     assert.match(markup, /DSH-IM/);
-    assert.match(markup, /id="dim-panel-weixin"/);
+    assert.match(markup, /id="dim-panel-feishu"/);
     assert.equal(Boolean(host.service), provide);
     if (provide) {
       assert.equal(host.service.version, 1);
@@ -239,18 +239,19 @@ test('render returns fresh elements of a stable type without changing settings o
 
 test('preferred section is initial-only, invalid sections retain the web default', (t) => {
   const host = start(t);
-  for (const id of ['weixin', 'feishu', 'dingtalk', 'wecom', 'wecomApp', 'qq', 'slack',
-    'telegram', 'discord', 'whatsapp', 'imessage', 'matrix', 'office', 'global-settings', 'unknown', undefined]) {
+  for (const id of ['feishu', 'wecom', 'wecomApp', 'global-settings', 'weixin', 'dingtalk', 'unknown', undefined]) {
     const markup = renderToStaticMarkup(host.service.render({ preferredSectionId: id }));
-    const expected = !id || id === 'unknown' ? 'weixin' : id;
+    // Only the registered channels keep a preferred section; anything else
+    // falls back to the first tab.
+    const expected = ['feishu', 'wecom', 'wecomApp', 'global-settings'].includes(id) ? id : 'feishu';
     assert.ok(markup.includes(`id="dim-panel-${expected}"`), String(id));
   }
   let renderer;
   act(() => { renderer = create(host.service.render({ preferredSectionId: 'feishu' })); });
   t.after(() => act(() => renderer.unmount()));
-  act(() => renderer.root.findByProps({ id: 'dim-tab-qq' }).props.onClick());
-  act(() => renderer.update(host.service.render({ preferredSectionId: 'telegram' })));
-  assert.equal(renderer.root.findByProps({ role: 'tabpanel' }).props.id, 'dim-panel-qq');
+  act(() => renderer.root.findByProps({ id: 'dim-tab-wecom' }).props.onClick());
+  act(() => renderer.update(host.service.render({ preferredSectionId: 'feishu' })));
+  assert.equal(renderer.root.findByProps({ role: 'tabpanel' }).props.id, 'dim-panel-wecom');
 });
 
 test('embedded panel receives the same management calls and picker, ignoring injected overrides', async (t) => {
@@ -286,11 +287,11 @@ test('embedded panel changes language without remounting and unsubscribes on unm
   const host = start(t);
   let renderer;
   act(() => { renderer = create(host.service.render()); });
-  act(() => renderer.root.findByProps({ id: 'dim-tab-qq' }).props.onClick());
+  act(() => renderer.root.findByProps({ id: 'dim-tab-wecom' }).props.onClick());
   assert.equal(host.listeners.size, 2);
   act(() => host.locale('en'));
   assert.match(JSON.stringify(renderer.toJSON()), /General settings/);
-  assert.equal(renderer.root.findByProps({ role: 'tabpanel' }).props.id, 'dim-panel-qq');
+  assert.equal(renderer.root.findByProps({ role: 'tabpanel' }).props.id, 'dim-panel-wecom');
   act(() => host.locale('zh'));
   assert.match(JSON.stringify(renderer.toJSON()), /通用设置/);
   act(() => renderer.unmount());

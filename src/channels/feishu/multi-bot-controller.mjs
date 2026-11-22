@@ -1,4 +1,4 @@
-import { ExclusiveInboundConsumers, normalizeExternalText } from './external-consumer.mjs';
+import { ExclusiveInboundConsumers, isExternalCardAction, normalizeExternalCard, normalizeExternalText } from './external-consumer.mjs';
 import { atConnectionStage, createConnectionDiagnostics } from '../shared/connection-error.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { connectionTestMessage } from '../shared/connection-test.mjs';
@@ -1532,7 +1532,8 @@ export class MultiBotDshFeishuController {
           const current = assertCurrent();
           const account = await this.#deliveryAccount(current);
           assertCurrent();
-          return normalizeExternalText(event, { botId: current.id, appId: current.appId,
+          const normalize = isExternalCardAction(event) ? normalizeExternalCard : normalizeExternalText;
+          return normalize(event, { botId: current.id, appId: current.appId,
             botOpenId: current.botOpenId, fingerprint: account.fingerprint });
         });
         // Never hold the account queue across application work: onEvent may

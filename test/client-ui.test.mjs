@@ -36,10 +36,6 @@ import {
 } from '../plugin-src/client/channels/wecom/index.js';
 import { WecomAppSettingsTab } from '../plugin-src/client/channels/wecom-app/index.js';
 import {
-  AccountCard as QqAccountCard,
-  QqSettingsTab,
-} from '../plugin-src/client/channels/qq/index.js';
-import {
   SlackAccountCard,
   SlackSettingsTab,
 } from '../plugin-src/client/channels/slack/index.js';
@@ -110,10 +106,6 @@ const WECOM_SOURCE_URL = new URL(
   '../plugin-src/client/channels/wecom/index.js',
   import.meta.url,
 );
-const QQ_SOURCE_URL = new URL(
-  '../plugin-src/client/channels/qq/index.js',
-  import.meta.url,
-);
 
 const { act, create } = TestRenderer;
 
@@ -152,7 +144,7 @@ test('removing the first account preserves collapse styles and toggling for rema
     head: { appendChild: (style) => styles.add(style) },
   };
   const cards = (ids) => React.createElement(React.Fragment, null, ids.map((botId) =>
-    React.createElement(QqAccountCard, {
+    React.createElement(WecomAccountCard, {
       key: botId,
       account: {
         botId, connected: true, state: 'connected',
@@ -191,7 +183,7 @@ test('removing the first account preserves collapse styles and toggling for rema
   }
 });
 
-test('IM settings renders twelve IM channels plus the AI Office connector', async () => {
+test('IM settings renders only the three registered channel tabs', async () => {
   const { default: packageMetadata } = await import('../package.json', {
     with: { type: 'json' },
   });
@@ -203,7 +195,6 @@ test('IM settings renders twelve IM channels plus the AI Office connector', asyn
     dingtalkRpcCall: async () => ({ ok: true, value: {} }),
     wecomRpcCall: async () => ({ ok: true, value: {} }),
     wecomAppRpcCall: async () => ({ ok: true, value: {} }),
-    qqRpcCall: async () => ({ ok: true, value: {} }),
     slackRpcCall: async () => ({ ok: true, value: {} }),
     telegramRpcCall: async () => ({ ok: true, value: {} }),
     discordRpcCall: async () => ({ ok: true, value: {} }),
@@ -263,36 +254,26 @@ test('IM settings renders twelve IM channels plus the AI Office connector', asyn
   assert.match(styles, /\.dim-globalSweepAction \{[^}]*position: relative;[^}]*margin-left: auto;/);
   assert.match(styles, /\.dim-globalSweepConfirm \{[^}]*position: absolute;[^}]*top: calc\(100% \+ 8px\);[^}]*right: 0;/);
   assert.doesNotMatch(markup, /\d+ 个渠道|dim-channelCount/);
-  assert.match(markup, />微信</);
   assert.match(markup, />飞书</);
-  assert.match(markup, />钉钉</);
   assert.match(markup, />企业微信</);
   assert.match(markup, />企业微信应用</);
-  assert.match(markup, />QQ</);
-  assert.match(markup, />Slack</);
-  assert.match(markup, />Telegram</);
-  assert.match(markup, />Discord</);
-  assert.match(markup, />WhatsApp</);
-  assert.match(markup, />iMessage</);
-  assert.match(markup, />Matrix</);
-  assert.match(markup, />AI Office<\/strong><small class="dim-channelNote">（实验功能）<\/small>/);
-  assert.match(markup, /dim-logoWeixin/);
+  // A channel without a Host RPC gets no tab, so none of these can be opened.
+  assert.doesNotMatch(markup, />微信</);
+  assert.doesNotMatch(markup, />钉钉</);
+  assert.doesNotMatch(markup, />Slack</);
+  assert.doesNotMatch(markup, />Telegram</);
+  assert.doesNotMatch(markup, />Discord</);
+  assert.doesNotMatch(markup, />WhatsApp</);
+  assert.doesNotMatch(markup, />iMessage</);
+  assert.doesNotMatch(markup, />Matrix</);
+  assert.doesNotMatch(markup, />AI Office/);
   assert.match(markup, /dim-logoFeishu/);
-  assert.match(markup, /dim-logoDingtalk/);
   assert.match(markup, /dim-logoWecom/);
-  assert.match(markup, /dim-logoQq/);
-  assert.match(markup, /dim-logoSlack/);
-  assert.match(markup, /dim-logoTelegram/);
-  assert.match(markup, /dim-logoDiscord/);
-  assert.match(markup, /dim-logoWhatsapp/);
-  assert.match(markup, /dim-logoIMessage/);
-  assert.match(markup, /dim-logoMatrix/);
-  assert.match(markup, /dim-logoOffice/);
+  assert.match(markup, /dim-logoWecomApp/);
+  assert.doesNotMatch(markup, /dim-logoWeixin|dim-logoDingtalk|dim-logoOffice/);
   assert.match(styles, /\.dim-logoFeishu svg \{ width: 28px; height: 28px; \}/);
-  // This render's `emailRpcCall` never reports the channel as
-  // enabled, so the mailbox entry point is omitted: twelve IM channels plus the
-  // AI Office connector. The email tab is covered separately below.
-  assert.equal((markup.match(/role="tab"/g) ?? []).length, 13);
+  // One tab per registered channel; general settings is a separate action.
+  assert.equal((markup.match(/role="tab"/g) ?? []).length, 3);
   assert.equal((markup.match(/aria-selected="true"/g) ?? []).length, 1);
   assert.doesNotMatch(markup, /role="switch"|type="checkbox"/);
   assert.doesNotMatch(markup, /dim-chevron|扫码绑定<\/small>|扫码接入<\/small>/);
@@ -742,10 +723,9 @@ test('Feishu bot settings render one step-push select with four presentations', 
   await act(async () => renderer.unmount());
 });
 
-test('credential binding is a distinct secondary action beside QR binding in four channels', async () => {
+test('credential binding is a distinct secondary action beside QR binding in three channels', async () => {
   const settings = [
     ['飞书', FeishuSettingsTab],
-    ['QQ', QqSettingsTab],
     ['钉钉', DingtalkSettingsTab],
     ['企业微信', WecomSettingsTab],
   ];
@@ -917,7 +897,6 @@ test('bot list headings omit the total already shown by the online badge', async
     WEIXIN_SOURCE_URL,
     DINGTALK_CLIENT_SOURCE_URL,
     WECOM_SOURCE_URL,
-    QQ_SOURCE_URL,
   ].map((url) => readFile(url, 'utf8')));
 
   for (const source of sources) {
@@ -1006,7 +985,7 @@ test('bot cards reuse the same channel brand logos as the channel rail', () => {
     onCancelRemove() {},
   }));
 
-  assert.match(railMarkup, /data-im-channel-logo="weixin"/);
+  assert.doesNotMatch(railMarkup, /data-im-channel-logo="weixin"/);
   assert.match(railMarkup, /data-im-channel-logo="feishu"/);
   assert.match(railMarkup, /data-im-channel-logo="wecom"/);
   assert.match(accountMarkup, /class="dxw-card dim-botCard"/);
@@ -1138,7 +1117,6 @@ test('all IM channel cards keep localized actions visible above full-width feedb
     ['微信', WeixinAccountCard, { account, feedback: notice }],
     ['钉钉', DingtalkAccountCard, { account, feedback: notice }],
     ['企业微信', WecomAccountCard, { account, feedback: notice }],
-    ['QQ', QqAccountCard, { account, feedback: notice }],
     ['Slack', SlackAccountCard, { account, testNotice: notice }],
     ['Telegram', TelegramAccountCard, { account, testNotice: notice }],
     ['Discord', DiscordAccountCard, { account, testNotice: notice }],
@@ -1390,9 +1368,9 @@ test('client registers one top-level bilingual IM settings section with a direct
     ));
     assert.match(markup, /Help &amp; feedback · Open GitHub/);
     assert.match(markup, /General settings/);
-    assert.match(markup, />WeChat<|>Feishu<|>DingTalk<|>WeCom</);
-    assert.match(markup, />QQ<[^]*>Slack<[^]*>Telegram<[^]*>Discord<[^]*>WhatsApp</);
-    assert.match(markup, />AI Office<\/strong><small class="dim-channelNote">\(Experimental\)<\/small>/);
+    assert.match(markup, />Feishu</);
+    assert.match(markup, />WeCom</);
+    assert.doesNotMatch(markup, />WeChat<|>DingTalk<|>Slack<|>Telegram<|>Discord<|>WhatsApp<|>AI Office/);
     assert.doesNotMatch(markup, /[\p{Script=Han}]/u);
   } finally {
     setImTranslator(null);
@@ -1501,7 +1479,6 @@ test('all nine channel settings and connected cards render English copy', () => 
       DingtalkSettingsTab,
       WecomSettingsTab,
       WecomAppSettingsTab,
-      QqSettingsTab,
       SlackSettingsTab,
       TelegramSettingsTab,
       DiscordSettingsTab,
@@ -1517,7 +1494,6 @@ test('all nine channel settings and connected cards render English copy', () => 
     assert.match(pageMarkup, /Loading DingTalk connection status/);
     assert.match(pageMarkup, /Loading WeCom bot status/);
     assert.match(pageMarkup, /Loading WeCom app status/);
-    assert.match(pageMarkup, /Loading QQ bot status/);
     assert.match(pageMarkup, /Loading Slack bot status/);
     assert.match(pageMarkup, /Loading Telegram bot status/);
     assert.match(pageMarkup, /Loading Discord bot status/);
@@ -1537,7 +1513,6 @@ test('all nine channel settings and connected cards render English copy', () => 
       React.createElement(FeishuBotCard, { ...sharedCardProps, connection: account }),
       React.createElement(DingtalkAccountCard, { ...sharedCardProps, account }),
       React.createElement(WecomAccountCard, { ...sharedCardProps, account }),
-      React.createElement(QqAccountCard, { ...sharedCardProps, account }),
       React.createElement(SlackAccountCard, { ...sharedCardProps, account }),
       React.createElement(TelegramAccountCard, { ...sharedCardProps, account }),
       React.createElement(DiscordAccountCard, { ...sharedCardProps, account }),
@@ -1552,21 +1527,6 @@ test('all nine channel settings and connected cards render English copy', () => 
     assert.match(cardMarkup, /Remove connection/);
     assert.doesNotMatch(cardMarkup, /[\p{Script=Han}]/u);
 
-    const qqRetryMarkup = renderToStaticMarkup(React.createElement(QqAccountCard, {
-      ...sharedCardProps,
-      removing: false,
-      account: {
-        ...account,
-        state: 'error',
-        connected: false,
-        error: {
-          code: 'connection-failed',
-          message: 'QQ 连接未就绪，插件会自动重试。',
-        },
-      },
-    }));
-    assert.match(qqRetryMarkup, /The QQ connection is not ready; the plugin will retry automatically\./);
-    assert.doesNotMatch(qqRetryMarkup, /[\p{Script=Han}]/u);
   } finally {
     setImTranslator(null);
   }
@@ -1578,7 +1538,8 @@ test('every channel tab receives its RPC call from the settings render site', as
   // page mounted without an RPC call and rendered "missing RPC connection".
   const source = await readFile(new URL('index.js', CLIENT_SOURCE_DIRECTORY_URL), 'utf8');
   const tabIds = [...source.matchAll(/\{\s*id:\s*'([a-zA-Z]+)',\s*label:/g)].map(m => m[1]);
-  assert.ok(tabIds.length >= 12, `expected the channel tab list, found ${tabIds.length}`);
+  assert.deepEqual(tabIds, ['feishu', 'wecom', 'wecomApp'],
+    'the rail must list exactly the channels the Host registers');
 
   // Parse the dependency block that feeds IMSettingsTab. Upstream (#231)
   // refactored the render site into a reusable panel, so the props now come
@@ -2117,7 +2078,7 @@ test('an IMAP mailbox is not offered re-authorization', async () => {
   renderer.unmount();
 });
 
-test('the email entry point stays hidden while the Host reports the channel closed', async () => {
+test('the rail lists only registered channels, so no mailbox entry or email RPC remains', async () => {
   const textOf = (node) => {
     if (typeof node === 'string') return node;
     if (Array.isArray(node)) return node.map(textOf).join('');
@@ -2125,18 +2086,20 @@ test('the email entry point stays hidden while the Host reports the channel clos
     return '';
   };
   const rpcCalls = Object.fromEntries(
-    ['feishu', 'weixin', 'dingtalk', 'wecom', 'wecomApp', 'qq', 'slack', 'telegram',
-      'discord', 'whatsapp', 'imessage', 'office']
+    ['feishu', 'wecom', 'wecomApp']
       .map((channel) => [`${channel}RpcCall`, async () => ({ ok: true, value: {} })]),
   );
-  const closed = [];
+  const emailCalls = [];
+  // The embedded Feishu panel starts its status poll on mount.
+  const previousWindow = globalThis.window;
+  globalThis.window = { setInterval() { return 1; }, clearInterval() {} };
   let renderer;
   await TestRenderer.act(async () => {
     renderer = TestRenderer.create(React.createElement(IMSettingsTab, {
       ...rpcCalls,
       emailRpcCall: async (endpoint) => {
-        closed.push(endpoint);
-        return { ok: false, error: { code: 'email-channel-disabled', message: 'Email is not available yet.' } };
+        emailCalls.push(endpoint);
+        return { ok: true, value: { enabled: true } };
       },
     }));
   });
@@ -2144,33 +2107,11 @@ test('the email entry point stays hidden while the Host reports the channel clos
     .findAll((node) => node.type === 'button')
     .map((node) => textOf(node.children));
   // The rail button renders the label and its note together.
-  const hasMailbox = () => labels().some((label) => label.startsWith('邮箱'));
-  assert.equal(hasMailbox(), false,
-    'a closed channel exposes no mailbox entry point');
-  await TestRenderer.act(async () => {
-    renderer = TestRenderer.create(React.createElement(IMSettingsTab, {
-      ...rpcCalls,
-      emailRpcCall: async () => ({ ok: true, value: { enabled: false } }),
-    }));
-  });
-  assert.equal(hasMailbox(), false,
-    'an explicit closed answer also hides the entry point');
-  const { registerManagementRpc } = await import('../plugin-src/management-rpc.mjs');
-  const { managementFetch } = await import('./fixtures/management-rpc.mjs');
-  let emailRpcCall;
-  registerManagementRpc({
-    connection: { fetch: managementFetch((_channel, handler) => { emailRpcCall = handler; }) },
-  }, '/email', async (endpoint) => {
-    assert.equal(endpoint, 'channel.availability');
-    return { ok: true, value: { enabled: true } };
-  });
-  await TestRenderer.act(async () => {
-    renderer = TestRenderer.create(React.createElement(IMSettingsTab, {
-      ...rpcCalls,
-      emailRpcCall,
-    }));
-  });
-  assert.equal(hasMailbox(), true,
-    'reopening the Host switch brings the entry point back with no client change');
+  assert.equal(labels().some((label) => label.startsWith('邮箱')), false,
+    'a channel the Host does not register exposes no entry point');
+  assert.deepEqual(emailCalls, [],
+    'an unregistered channel is not polled for availability from the rail');
   renderer.unmount();
+  if (previousWindow === undefined) delete globalThis.window;
+  else globalThis.window = previousWindow;
 });

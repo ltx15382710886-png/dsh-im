@@ -1736,6 +1736,35 @@ test('external intake survives presentation settings but still refuses changed i
   assert.equal(calls, 2);
 });
 
+test('external intake normalizes card actions by their own shape and refuses an anonymous click', async t => {
+  const fx = await persistentExternalFixture(t);
+  const events = [];
+  const dispose = await fx.controller.consumeInbound(fx.existing.id, { expectedFingerprint: fx.fingerprint,
+    onEvent: async (event) => { events.push(event); return { accepted: true }; } });
+  t.after(dispose);
+  const runtime = fx.runtimes.get(fx.existing.id).at(-1);
+  const card = { event_id: 'card-event', app_id: fx.existing.appId,
+    create_time: '1790787600000000',
+    operator: { open_id: 'human' }, action: { tag: 'select_static', option: 'week',
+      options: ['mon', 'tue'], form_value: { reason: 'trip' }, value: { action: 'submit' } },
+    context: { open_message_id: 'card-message', open_chat_id: 'card-chat' } };
+  await runtime.acceptExternal(card);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].kind, 'card_action');
+  assert.equal(events[0].eventId, 'card-event');
+  assert.equal(events[0].messageId, 'card-message');
+  assert.equal(events[0].actor.id, 'human');
+  assert.deepEqual(events[0].card.options, ['mon', 'tue']);
+  assert.equal(events[0].card.option, 'week');
+  assert.deepEqual(events[0].card.formValue, { reason: 'trip' });
+  await runtime.acceptExternal(externalInput(fx.existing));
+  assert.equal(events[1].kind, 'text');
+  assert.equal(events[1].text, 'hello');
+  await assert.rejects(runtime.acceptExternal({ ...card, event_id: 'card-event-2', operator: undefined }),
+    { code: 'invalid-inbound' });
+  assert.equal(events.length, 2);
+});
+
 test('disconnect cancels an outstanding consumer callback before waiting for application work', async t => {
   const fx = await persistentExternalFixture(t);
   const entered = deferred(), completed = deferred(), aborted = deferred();

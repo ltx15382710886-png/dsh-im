@@ -12,7 +12,6 @@ import { normalizeBotsSnapshot as normalizeFeishu } from '../plugin-src/client/c
 import { normalizeSnapshot as normalizeDingtalk } from '../plugin-src/client/channels/dingtalk/api.js';
 import { normalizeSnapshot as normalizeWeixin } from '../plugin-src/client/channels/weixin/api.js';
 import { normalizeSnapshot as normalizeWecom } from '../plugin-src/client/channels/wecom/api.js';
-import { normalizeSnapshot as normalizeQq } from '../plugin-src/client/channels/qq/api.js';
 import { normalizeSnapshot as normalizeSlack } from '../plugin-src/client/channels/slack/api.js';
 import { normalizeSnapshot as normalizeTelegram } from '../plugin-src/client/channels/telegram/api.js';
 import { normalizeSnapshot as normalizeDiscord } from '../plugin-src/client/channels/discord/api.js';
@@ -21,7 +20,6 @@ import { BotCard as FeishuBotCard } from '../plugin-src/client/channels/feishu/i
 import { AccountCard as DingtalkAccountCard } from '../plugin-src/client/channels/dingtalk/index.js';
 import { AccountCard as WeixinAccountCard } from '../plugin-src/client/channels/weixin/index.js';
 import { AccountCard as WecomAccountCard } from '../plugin-src/client/channels/wecom/index.js';
-import { AccountCard as QqAccountCard } from '../plugin-src/client/channels/qq/index.js';
 import { SlackAccountCard } from '../plugin-src/client/channels/slack/index.js';
 import { TelegramAccountCard } from '../plugin-src/client/channels/telegram/index.js';
 import { DiscordAccountCard } from '../plugin-src/client/channels/discord/index.js';
@@ -137,7 +135,6 @@ test('all channel snapshot normalizers retain the same safe message failure', ()
     ['DingTalk', normalizeDingtalk],
     ['WeChat', normalizeWeixin],
     ['WeCom', normalizeWecom],
-    ['QQ', normalizeQq],
     ['Slack', normalizeSlack],
     ['Telegram', normalizeTelegram],
     ['Discord', normalizeDiscord],
@@ -169,7 +166,6 @@ test('all channel cards show message failures independently from healthy connect
     ['DingTalk', DingtalkAccountCard, { account }],
     ['WeChat', WeixinAccountCard, { account }],
     ['WeCom', WecomAccountCard, { account }],
-    ['QQ', QqAccountCard, { account }],
     ['Slack', SlackAccountCard, { account }],
     ['Telegram', TelegramAccountCard, { account }],
     ['Discord', DiscordAccountCard, { account }],

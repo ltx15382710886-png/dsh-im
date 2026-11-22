@@ -273,10 +273,17 @@ test('client startup waits for configuration before showing the sidebar', async 
     assert.equal(slots.entries.size, visible ? 5 : 4);
     if (scenario === 'always hide') {
       const page = [...slots.entries.values()].find(({ options }) => options.key === IM_MAIN_PANEL_ID);
+      // The embedded settings panel starts Feishu status polling on mount.
+      const previousWindow = globalThis.window;
+      globalThis.window = { setInterval() { return 1; }, clearInterval() {} };
       let renderer;
       await act(async () => {
         renderer = create(React.createElement(page.component, page.options.inject()));
         await flush();
+      });
+      t.after(() => {
+        if (previousWindow === undefined) delete globalThis.window;
+        else globalThis.window = previousWindow;
       });
       const entry = renderer.root.findByProps({ className: 'dim-sessionHistoryButton' });
       assert.equal(entry.props['aria-label'], '会话记录');

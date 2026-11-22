@@ -2,6 +2,7 @@ import { createConnectionDiagnostics, atConnectionStage } from '../shared/connec
 import { readExternalHistory } from './history-reader.mjs';
 import { randomUUID } from 'node:crypto';
 import { FeishuHarnessBridge } from './bridge.mjs';
+import { parseCallbackObject } from './card-callback.mjs';
 import { cardActionProbeCard } from './feishu-cards.mjs';
 import { VerifiedFeishuChannel, waitForFeishuOperation } from './feishu-channel.mjs';
 import { normalizeFeishuGroupResponseMode } from './group-response-mode.mjs';
@@ -433,7 +434,19 @@ export class FeishuRuntime {
         // subscribes card.action.trigger; the number-reply fallback covers
         // apps that do not).
         'card.action.trigger': (event) => {
-          if (!isCurrentStart() || this.#consumerMode === 'external-consumer') return;
+          if (this.#consumerMode === 'external-consumer') {
+            assertCurrentStart();
+            this.#status.cardActionsReceived += 1;
+            this.#status.lastCardActionAt = new Date().toISOString();
+            // A repair verification owns its own callback: a matching probe
+            // resolves inside the runtime and never reaches the read-only
+            // consumer, so the external mode keeps the repair proof working.
+            if (this.#consumeCardActionProbe(event)) return undefined;
+            if (typeof this.#acceptExternal !== 'function')
+              throw Object.assign(new Error('consumer-unavailable'), { code: 'consumer-unavailable' });
+            return this.#acceptExternal(event, { signal });
+          }
+          if (!isCurrentStart()) return;
           this.#status.cardActionsReceived += 1;
           this.#status.lastCardActionAt = new Date().toISOString();
           if (!this.#consumeCardActionProbe(event)) void bridge.onCardAction(event);
@@ -624,7 +637,10 @@ export class FeishuRuntime {
     if (!messageId) return false;
     const probe = this.#pendingCardActionProbes.get(messageId);
     if (!probe) return false;
-    const value = event?.action?.value;
+    // The SDK forwards the probe value as an object or as its JSON text; both
+    // arrive here through the same parser the consumer uses.
+    const parsed = parseCallbackObject(event?.action?.value);
+    const value = parsed.kind === 'object' ? parsed.value : null;
     const operatorOpenId = strictCardOperatorOpenId(event);
     if (value?.action !== 'repair_verify'
       || value?.nonce !== probe.nonce

@@ -14,7 +14,6 @@ const PRODUCTION_FILES = [
   'plugin-src/host/channels/weixin/production.mjs',
   'plugin-src/host/channels/dingtalk/production.mjs',
   'plugin-src/host/channels/wecom/production.mjs',
-  'plugin-src/host/channels/qq/production.mjs',
   'plugin-src/host/channels/slack/production.mjs',
   'plugin-src/host/channels/shared/production.mjs',
   'plugin-src/host/channels/whatsapp/production.mjs',
@@ -293,7 +292,7 @@ test('Host command executor honours cancellation before retrying the legacy endp
   assert.equal(attempts, 1);
 });
 
-test('all nine production channels receive the Host command executor', async () => {
+test('all eight production channels receive the Host command executor', async () => {
   for (const path of PRODUCTION_FILES) {
     const source = await readFile(new URL(`../${path}`, import.meta.url), 'utf8');
     assert.match(source, /createHarnessCommandExecutor\(ctx, internals\.commandExecutor\)/, path);
@@ -301,7 +300,7 @@ test('all nine production channels receive the Host command executor', async () 
   }
 
   for (const channel of [
-    'feishu', 'weixin', 'dingtalk', 'wecom', 'qq',
+    'feishu', 'weixin', 'dingtalk', 'wecom',
     'slack', 'telegram', 'discord', 'whatsapp',
   ]) {
     const source = await readFile(

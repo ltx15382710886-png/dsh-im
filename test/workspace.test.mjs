@@ -38,7 +38,6 @@ import { WeixinStateStore } from '../src/channels/weixin/state-store.mjs';
 import { StateStore as FeishuStateStore } from '../src/channels/feishu/state-store.mjs';
 import { DingtalkStateStore } from '../src/channels/dingtalk/state-store.mjs';
 import { WecomStateStore } from '../src/channels/wecom/state-store.mjs';
-import { QqStateStore } from '../src/channels/qq/state-store.mjs';
 import {
   TOKEN_BOT_ENDPOINTS,
   createTokenBotRpcHandler,
@@ -907,7 +906,6 @@ test('clearing workspace sessions preserves message deduplication and channel cu
       now: () => '2026-08-17T00:00:00.000Z',
     }).load()],
     ['wecom', await new WecomStateStore(join(root, 'wecom-state.json')).load()],
-    ['qq', await new QqStateStore(join(root, 'qq-state.json')).load()],
   ];
 
   for (const [name, store] of stores) {
@@ -1602,14 +1600,13 @@ test('workspace command message splitting bounds a single very long path', () =>
   assert.equal(messages.join(''), message);
 });
 
-test('all nine channel bridge families advertise and fan out workspace command replies', async () => {
+test('all eight channel bridge families advertise and fan out workspace command replies', async () => {
   const bridgeFiles = [
     '../src/channels/shared/text-harness-bridge.mjs',
     '../src/channels/weixin/weixin-bridge.mjs',
     '../src/channels/feishu/bridge.mjs',
     '../src/channels/dingtalk/dingtalk-bridge.mjs',
     '../src/channels/wecom/wecom-bridge.mjs',
-    '../src/channels/qq/qq-bridge.mjs',
   ];
   for (const file of bridgeFiles) {
     const source = await readFile(new URL(file, import.meta.url), 'utf8');

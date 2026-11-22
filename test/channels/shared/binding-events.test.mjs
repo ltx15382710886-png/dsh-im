@@ -384,14 +384,6 @@ const ANNOUNCING_CHANNELS = [
     },
   },
   {
-    name: 'qq',
-    storeModule: '../../../src/channels/qq/state-store.mjs',
-    storeExport: 'QqStateStore',
-    bot: { botId: 'qq_1' },
-    conversationKey: 'c2c:openid-1',
-    internals: { QrAuth: class { constructor() {} } },
-  },
-  {
     name: 'slack',
     storeModule: '../../../src/channels/slack/state-store.mjs',
     storeExport: 'SlackStateStore',

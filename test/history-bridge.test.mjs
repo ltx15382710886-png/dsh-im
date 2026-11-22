@@ -4,7 +4,6 @@ import test from 'node:test';
 import { DingtalkHarnessBridge } from '../src/channels/dingtalk/dingtalk-bridge.mjs';
 import { DiscordHarnessBridge } from '../src/channels/discord/discord-bridge.mjs';
 import { FeishuHarnessBridge } from '../src/channels/feishu/bridge.mjs';
-import { QqHarnessBridge } from '../src/channels/qq/qq-bridge.mjs';
 import { setImHostLanguage } from '../src/channels/shared/i18n.mjs';
 import { SlackHarnessBridge } from '../src/channels/slack/slack-bridge.mjs';
 import { normalizeSlackEvent } from '../src/channels/slack/slack-runtime.mjs';
@@ -17,7 +16,7 @@ import { MatrixHarnessBridge } from '../src/channels/matrix/matrix-bridge.mjs';
 import { IMessageHarnessBridge } from '../src/channels/imessage/imessage-bridge.mjs';
 import { EmailHarnessBridge } from '../src/channels/email/email-bridge.mjs';
 
-const CHANNELS = ['weixin', 'feishu', 'dingtalk', 'wecom', 'qq', 'slack', 'telegram', 'discord', 'whatsapp'];
+const CHANNELS = ['weixin', 'feishu', 'dingtalk', 'wecom', 'slack', 'telegram', 'discord', 'whatsapp'];
 const TEXT_BRIDGES = {
   matrix: MatrixHarnessBridge,
   imessage: IMessageHarnessBridge,
@@ -84,8 +83,7 @@ function fixture(channel, { sessionId = SESSION_ID, ask, readHistory, send } = {
   const seen = new Set();
   const calls = { reads: [], asks: [], mutations: [], downloads: [] };
   const key = ['weixin', 'feishu', 'dingtalk', 'wecom-app'].includes(channel) ? 'p2p:owner'
-    : channel === 'qq' ? 'c2c:owner'
-      : channel === 'wecom' ? 'direct:owner' : 'direct:chat';
+    : channel === 'wecom' ? 'direct:owner' : 'direct:chat';
   const sessions = new Map(sessionId ? [[key, sessionId]] : []);
   const forbidden = (name) => async (...args) => {
     calls.mutations.push({ name, args });
@@ -211,15 +209,6 @@ function fixture(channel, { sessionId = SESSION_ID, ask, readHistory, send } = {
       api: { sendText: ({ userId, content }) => record(userId, content) },
     });
     message = (id, text) => ({ msgid: id, msgtype: 'text', from: { userid: 'owner' }, text: { content: text } });
-  } else if (channel === 'qq') {
-    bridge = new QqHarnessBridge({ ...options, ownerUserOpenid: 'owner', bot: { sendText: record }, fetchImpl: download });
-    message = (id, text, { image = false, file = false, group = false, sender = 'owner', echo = false } = {}) => ({
-      messageId: id, senderId: sender, senderIsBot: echo, content: text,
-      kind: group ? 'group' : 'c2c', groupOpenid: group ? 'group-chat' : undefined,
-      rawEventType: group ? 'GROUP_AT_MESSAGE_CREATE' : 'C2C_MESSAGE_CREATE',
-      replyTarget: { scope: group ? 'group' : 'c2c', targetId: group ? 'group-chat' : sender, msgId: id },
-      attachments: image || file ? [{ content_type: image ? 'image/png' : 'text/plain', filename: image ? 'test.png' : 'test.txt', url: 'https://example.invalid/attachment' }] : [],
-    });
   } else {
     bridge = new TEXT_BRIDGES[channel]({ ...options, bot: { sendText: record } });
     message = (id, text, { image = false, file = false, group = false, echo = false, addressed = true } = {}) => ({
@@ -293,7 +282,7 @@ for (const channel of CHANNELS) {
     assert.match(f.sent.at(-1).text, /文字/);
     // These native envelopes can carry both text and ordinary files. The other
     // adapters have standalone file messages, not a text command plus a file.
-    if (['weixin', 'qq', ...Object.keys(TEXT_BRIDGES)].includes(channel)) {
+    if (['weixin', ...Object.keys(TEXT_BRIDGES)].includes(channel)) {
       await f.bridge.accept(f.message('with-file', '/history', { file: true }));
       assert.match(f.sent.at(-1).text, /文字/);
     }
@@ -414,7 +403,7 @@ for (const channel of CHANNELS) {
     });
   }
 
-  if (['weixin', 'feishu', 'qq', ...Object.keys(TEXT_BRIDGES)].includes(channel)) {
+  if (['weixin', 'feishu', ...Object.keys(TEXT_BRIDGES)].includes(channel)) {
     test(`${channel}: a bot echo cannot trigger history or a new model request`, async () => {
       const f = fixture(channel);
       await f.bridge.accept(f.message('history-echo', '/history', { echo: true }));
@@ -424,7 +413,7 @@ for (const channel of CHANNELS) {
   }
 }
 
-for (const channel of ['weixin', 'feishu', 'qq']) {
+for (const channel of ['weixin', 'feishu']) {
   test(`${channel}: the existing owner/allowlist guard still blocks history`, async () => {
     const f = fixture(channel);
     await f.bridge.accept(f.message('denied-history', '/history', { sender: 'untrusted' }));

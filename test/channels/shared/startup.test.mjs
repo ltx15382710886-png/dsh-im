@@ -15,7 +15,7 @@ const channels = await Promise.all([
   ['feishu', 'PluginConfigStore', 'plugin-config-store'],
   ['weixin', 'WeixinConfigStore'], ['dingtalk', 'DingtalkConfigStore'],
   ['wecom', 'WecomConfigStore'], ['wecom-app', 'WecomAppConfigStore'],
-  ['qq', 'QqConfigStore'], ['slack', 'SlackConfigStore'],
+  ['slack', 'SlackConfigStore'],
   ['telegram', 'TelegramConfigStore'], ['discord', 'DiscordConfigStore'],
   ['whatsapp', 'WhatsappConfigStore'],
   ['matrix', 'MatrixConfigStore', 'matrix-config-store'],
@@ -190,10 +190,13 @@ for (const { id, apply, Store, api } of channels) {
 
 test('the composed host serves other real channels while Feishu is loading and after it fails', async t => {
   const f = await fixture(t);
+  // The Host registers Feishu and the two WeCom channels; every other channel
+  // in this fixture is exercised through installProductionChannel directly.
+  const registered = channels.filter(({ id }) => ['feishu', 'wecom', 'wecom-app'].includes(id));
   const gate = Promise.withResolvers();
   const loaded = new Set();
   const allLoaded = Promise.withResolvers();
-  const config = Object.fromEntries(channels.map(({ id, key, Store }) => {
+  const config = Object.fromEntries(registered.map(({ id, key, Store }) => {
     class ConfigStore extends Store {
       async load() {
         if (id === 'feishu') {
@@ -202,7 +205,7 @@ test('the composed host serves other real channels while Feishu is loading and a
         }
         await super.load();
         loaded.add(id);
-        if (loaded.size === channels.length - 1) allLoaded.resolve();
+        if (loaded.size === registered.length - 1) allLoaded.resolve();
         return this;
       }
     }
@@ -216,20 +219,20 @@ test('the composed host serves other real channels while Feishu is loading and a
   try {
     // Allow Cordis to enter its activation callback; Feishu stays gated.
     await new Promise(setImmediate);
-    assert.equal(f.routes.size, channels.length + 2);
+    assert.equal(f.routes.size, registered.length + 2);
     assert.equal(f.routes.has('/dsh-im-sidebar'), true);
     await allLoaded.promise;
     assert.equal((await f.call('feishu')).error.code, 'feishu-initializing');
-    // Let the other channels finish their local workspace reconciliation.
+    // Let the other registered channels finish their local workspace reconciliation.
     for (let attempt = 0; attempt < 100; attempt += 1) {
-      if ((await f.call('telegram')).ok) break;
+      if ((await f.call('wecom')).ok) break;
       await new Promise(resolve => setTimeout(resolve, 5));
     }
-    assert.equal((await f.call('telegram')).ok, true);
+    assert.equal((await f.call('wecom')).ok, true);
     gate.resolve();
     await fiber.await();
     assert.equal((await f.call('feishu')).error.code, 'feishu-startup-config-invalid');
-    for (const { id } of channels.filter(c => c.id !== 'feishu')) assert.equal((await f.call(id)).ok, true, id);
+    for (const { id } of registered.filter(c => c.id !== 'feishu')) assert.equal((await f.call(id)).ok, true, id);
     await fiber.dispose();
     assert.equal(f.routes.size, 0);
   } finally {

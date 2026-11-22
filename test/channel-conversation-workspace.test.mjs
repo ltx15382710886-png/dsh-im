@@ -10,8 +10,6 @@ import { FeishuHarnessBridge } from '../src/channels/feishu/bridge.mjs';
 import { StateStore } from '../src/channels/feishu/state-store.mjs';
 import { dingtalkMenuSnapshot } from '../src/channels/dingtalk/dingtalk-menu.mjs';
 import { DingtalkHarnessBridge } from '../src/channels/dingtalk/dingtalk-bridge.mjs';
-import { qqMenuView } from '../src/channels/qq/qq-menu.mjs';
-import { QqHarnessBridge } from '../src/channels/qq/qq-bridge.mjs';
 import { directAccessPolicy } from './channels/access-policy-fixture.mjs';
 
 async function fixture(t, { sessionCount = 1, beforeList } = {}) {
@@ -247,23 +245,6 @@ test('Dingtalk menu selects conversation sessions without changing its workspace
   assert.equal(f.harness.currentWorkspace(), f.workspaceA);
 });
 
-test('QQ menus list conversation sessions while workspace choices retain the bot default', async (t) => {
-  const f = await fixture(t);
-  const key = 'c2c:owner';
-  await runWorkspaceCommand(`/conv ${f.workspaceB}`, f.harness, key);
-  const sessions = await qqMenuView('sessions', f.harness, f.state, key);
-  assert.deepEqual(f.listedWorkspaces, [f.workspaceB]);
-  assert.ok(sessions.entries.some((entry) => entry.action.text === '/session session-B'));
-  assert.ok(!sessions.entries.some((entry) => entry.action.text === '/session session-A'));
-
-  await qqMenuView('main', f.harness, f.state, key);
-  assert.equal(f.listedWorkspaces.at(-1), f.workspaceB);
-  const choices = await qqMenuView('workspaces', f.harness, f.state, key);
-  const current = choices.entries.find((entry) => entry.label.startsWith('✓ '));
-  assert.equal(current.action.text, `/workspace ${f.workspaceA}`);
-  assert.equal(f.harness.currentWorkspace(), f.workspaceA);
-});
-
 test('Dingtalk rejects a previously displayed session choice after only /conv changes', async (t) => {
   const f = await fixture(t);
   const key = 'p2p:staff-owner';
@@ -305,46 +286,6 @@ test('Dingtalk rejects a previously displayed session choice after only /conv ch
   assert.equal(f.harness.currentConversationWorkspace(key), f.workspaceA);
   assert.equal(f.state.sessionFor(key), null);
   assert.match(updates.at(-1).data.notice, /会话或工作区已变化/u);
-});
-
-test('QQ rejects an actor\'s old session menu after another group actor changes /conv', async (t) => {
-  const f = await fixture(t);
-  const key = 'group:group-one';
-  const sent = [];
-  const policy = directAccessPolicy({ users: [
-    { id: 'owner', canExecuteCommands: true }, { id: 'other', canExecuteCommands: true },
-  ] });
-  policy.getSettings().group = structuredClone(policy.getSettings().direct);
-  const bridge = new QqHarnessBridge({
-    bot: {
-      async send(message) { sent.push(message); return { id: `reply-${sent.length}` }; },
-      async sendText(_target, text) { sent.push({ content: text }); return { id: `reply-${sent.length}` }; },
-    },
-    ownerUserOpenid: '*', harness: f.harness, state: f.state, accessPolicy: policy,
-    logger: { warn() {}, error() {} },
-  });
-  let sequence = 0;
-  const send = async (content, senderId = 'owner') => {
-    const messageId = `message-${++sequence}`;
-    await bridge.accept({
-      kind: 'group', groupOpenid: 'group-one', rawEventType: 'GROUP_AT_MESSAGE_CREATE',
-      senderId, messageId, content,
-      replyTarget: { scope: 'group', targetId: 'group-one', msgId: messageId },
-    });
-  };
-  await send(`/conv ${f.workspaceB}`);
-  await send('/m sessions');
-  const menu = sent.findLast((message) => message.keyboard);
-  assert.ok(menu);
-  const choice = menu.keyboard.content.rows[0].buttons[0].action.data;
-  await send(`/conv ${f.workspaceA}`, 'other');
-  assert.equal(f.state.sessionFor(key), null);
-  await send(choice);
-
-  assert.deepEqual(f.adoptedSessions, []);
-  assert.equal(f.harness.currentConversationWorkspace(key), f.workspaceA);
-  assert.equal(f.state.sessionFor(key), null);
-  assert.match(JSON.stringify(sent.at(-1)), /会话或工作区已变化/u);
 });
 
 test('the production scope exposes archiveWorkspaceSession for /sessionarchive', async (t) => {
