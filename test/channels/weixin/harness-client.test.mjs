@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { DiscordHarnessClient } from '../../../src/channels/discord/harness-client.mjs';
-import { QqHarnessClient } from '../../../src/channels/qq/harness-client.mjs';
 import { SlackHarnessClient } from '../../../src/channels/slack/harness-client.mjs';
 import { TelegramHarnessClient } from '../../../src/channels/telegram/harness-client.mjs';
 import { WecomHarnessClient } from '../../../src/channels/wecom/harness-client.mjs';
@@ -17,7 +16,6 @@ test('all legacy channel clients now use the shared Harness RPC transport', asyn
   const channelClients = [
     [HarnessClient, 'weixin'],
     [WecomHarnessClient, 'wecom'],
-    [QqHarnessClient, 'qq'],
     [SlackHarnessClient, 'slack'],
     [DiscordHarnessClient, 'discord'],
     [TelegramHarnessClient, 'telegram'],

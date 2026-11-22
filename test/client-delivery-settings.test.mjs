@@ -24,7 +24,6 @@ import { BotCard as FeishuBotCard } from '../plugin-src/client/channels/feishu/i
 import { AccountCard as WeixinAccountCard } from '../plugin-src/client/channels/weixin/index.js';
 import { AccountCard as DingtalkAccountCard } from '../plugin-src/client/channels/dingtalk/index.js';
 import { AccountCard as WecomAccountCard } from '../plugin-src/client/channels/wecom/index.js';
-import { AccountCard as QqAccountCard } from '../plugin-src/client/channels/qq/index.js';
 import { SlackAccountCard } from '../plugin-src/client/channels/slack/index.js';
 import { TelegramAccountCard } from '../plugin-src/client/channels/telegram/index.js';
 import { DiscordAccountCard } from '../plugin-src/client/channels/discord/index.js';
@@ -180,7 +179,6 @@ test('robot card settings toggle expands in place and more settings preserves th
     ['dingtalk', DingtalkAccountCard, { account }],
     ['wecom', WecomAccountCard, { account }],
     ['wecomApp', WecomAppAccountCard, { account }],
-    ['qq', QqAccountCard, { account }],
     ['slack', SlackAccountCard, { account }],
     ['telegram', TelegramAccountCard, { account }],
     ['discord', DiscordAccountCard, { account }],
@@ -254,8 +252,9 @@ test('expanded card more settings opens a bot-scoped page and returns in place',
     await act(async () => {
       mounted = create(React.createElement(IMSettingsTab, {
         browserLocation: { href: 'http://localhost:9527/settings' },
-        weixinRpcCall: async (endpoint) => {
-          assert.equal(endpoint, 'connection.status');
+        feishuRpcCall: async () => ({ ok: true, value: { revision: 1, bots: [] } }),
+        wecomRpcCall: async (endpoint) => {
+          if (endpoint !== 'connection.status') return { ok: true, value: {} };
           return { ok: true, value: { revision: 1, bots: [bot] } };
         },
         deliveryRpcCall: async (endpoint, payload) => {
@@ -267,6 +266,10 @@ test('expanded card more settings opens a bot-scoped page and returns in place',
           value: { runningVersion: '4.0.1', canInstall: false },
         }),
       }));
+      await flush();
+      // The shared bot-settings page is channel independent; open WeCom, the
+      // channel this fixture's snapshot belongs to.
+      act(() => mounted.root.findByProps({ id: 'dim-tab-wecom' }).props.onClick());
       await flush();
     });
     return mounted;
@@ -334,7 +337,7 @@ test('expanded card more settings opens a bot-scoped page and returns in place',
     await flush();
   });
   assert.ok(renderer.root.findByProps({ 'data-bot-id': 'wx_stable_bot' }));
-  assert.equal(renderer.root.findByProps({ id: 'dim-tab-weixin' }).props['aria-selected'], true);
+  assert.equal(renderer.root.findByProps({ id: 'dim-tab-wecom' }).props['aria-selected'], true);
 });
 
 test('Feishu more settings has separate group and voice tabs, with only group controls in the group tab', async (t) => {

@@ -1,3 +1,5 @@
+import { callbackMultiOptionValues, callbackSingleOption, parseCallbackObject } from './card-callback.mjs';
+
 function refusal(code) {
   const error = new Error(code);
   error.code = code;
@@ -6,6 +8,82 @@ function refusal(code) {
 
 function identifier(value) {
   return typeof value === 'string' && value.length > 0 && value.length <= 512 ? value : undefined;
+}
+
+function optionalCardText(value) {
+  if (value === undefined || value === '') return undefined;
+  if (typeof value !== 'string' || value.length > 16000) throw refusal('invalid-inbound');
+  return value;
+}
+
+/** A card payload is copied and frozen all the way down: a journal reader owns nothing. */
+function snapshot(value) {
+  if (Array.isArray(value)) return Object.freeze(value.map(snapshot));
+  if (value && typeof value === 'object') {
+    return Object.freeze(Object.fromEntries(
+      Object.entries(value).map(([key, entry]) => [key, snapshot(entry)]),
+    ));
+  }
+  return value;
+}
+
+function present(key, value) {
+  return value === undefined ? {} : { [key]: snapshot(value) };
+}
+
+const providerRedelivery = Object.freeze({
+  kind: 'provider-redelivery', resumeCursor: false, gapPossible: true,
+});
+
+/** The first field that holds a usable identifier, in legacy-first order. */
+function firstIdentifier(...values) {
+  for (const value of values) {
+    const found = identifier(value);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+// 1e14 milliseconds is the year 5138, and 1e14 microseconds is 1973, so the two
+// scales never overlap for a real event.
+const MICROSECOND_FLOOR = 1e14;
+
+/**
+ * Card callbacks report `create_time` in microseconds and v2 event headers in
+ * milliseconds. Both are normalised here; a payload without a usable instant is
+ * refused instead of being stamped with the receipt time.
+ */
+function eventTimestamp(event) {
+  const raw = event?.create_time ?? event?.header?.create_time;
+  const numeric = typeof raw === 'string' && raw.trim() ? Number(raw) : raw;
+  if (typeof numeric !== 'number' || !Number.isFinite(numeric) || numeric <= 0)
+    throw refusal('invalid-inbound');
+  const milliseconds = numeric >= MICROSECOND_FLOOR ? numeric / 1000 : numeric;
+  const timestamp = new Date(milliseconds);
+  if (!Number.isFinite(timestamp.getTime())) throw refusal('invalid-inbound');
+  return timestamp.toISOString();
+}
+
+/**
+ * A card value is a plain object, the JSON text of one, or the v2 payload's
+ * literal null. Parsing happens here, at the raw boundary, so nothing
+ * downstream sees the string form; malformed text fails closed.
+ */
+function cardObject(key, value) {
+  const parsed = parseCallbackObject(value);
+  if (parsed.kind === 'absent') return {};
+  if (parsed.kind === 'invalid') throw refusal('invalid-inbound');
+  return { [key]: snapshot(parsed.kind === 'object' ? parsed.value : null) };
+}
+
+/**
+ * Card callbacks carry no message or sender envelope, so the two ingress event
+ * classes are told apart by their shape rather than by the socket handler that
+ * delivered them.
+ */
+export function isExternalCardAction(event) {
+  if (!event || typeof event !== 'object' || Array.isArray(event)) return false;
+  return event.message === undefined && (event.action !== undefined || event.operator !== undefined);
 }
 
 export function normalizeExternalText(event, { botId, appId, botOpenId, fingerprint }) {
@@ -44,13 +122,64 @@ export function normalizeExternalText(event, { botId, appId, botOpenId, fingerpr
     ...(identifier(message.parent_id) ? { parentId: message.parent_id } : {}),
   });
   return Object.freeze({
-    version: 1, channel: 'feishu', botId, fingerprint, eventId, messageId,
+    version: 2, kind: 'text', channel: 'feishu', botId, fingerprint, eventId, messageId,
     actor: Object.freeze({ kind: 'user', id: actorId,
       ...(identifier(event.sender.sender_name) ? { name: event.sender.sender_name } : {}) }),
     conversation: Object.freeze({ kind: message.chat_type === 'group' ? 'group' : 'dm', id: conversationId }),
     mentions, mentionedAccount: mentions.some(mention => mention.id === botOpenId),
     at: timestamp.toISOString(), text, reply: route,
-    replay: Object.freeze({ kind: 'provider-redelivery', resumeCursor: false, gapPossible: true }),
+    replay: providerRedelivery,
+  });
+}
+
+/**
+ * A card action names its message and chat in `context`, with flat top-level
+ * aliases for the legacy payload. Nothing else from the raw payload is copied,
+ * so the evidence keeps the button's value, form fields and select choices
+ * without the token or the tenant keys.
+ */
+export function normalizeExternalCard(event, { botId, appId, fingerprint }) {
+  const eventApp = event?.app_id ?? event?.header?.app_id;
+  if (eventApp !== undefined && eventApp !== appId) throw refusal('account-changed');
+  const actorId = firstIdentifier(
+    event?.operator?.open_id,
+    event?.operator?.user_id,
+    event?.operator?.operator_id?.open_id,
+    event?.operator?.operator_id?.user_id,
+    event?.open_id,
+    event?.user_id,
+  );
+  const messageId = firstIdentifier(
+    event?.context?.open_message_id, event?.open_message_id, event?.message_id);
+  const conversationId = firstIdentifier(
+    event?.context?.open_chat_id, event?.open_chat_id, event?.chat_id);
+  const eventId = firstIdentifier(
+    event?.event_id, event?.header?.event_id, event?.uuid, event?.header?.uuid);
+  if (!actorId || !messageId || !conversationId || !eventId
+    || !/^[a-f0-9]{64}$/.test(fingerprint ?? '')) throw refusal('invalid-inbound');
+  const action = event?.action;
+  if (!action || typeof action !== 'object' || Array.isArray(action)) throw refusal('invalid-inbound');
+  const at = eventTimestamp(event);
+  return Object.freeze({
+    version: 2, kind: 'card_action', channel: 'feishu', botId, fingerprint, eventId, messageId,
+    actor: Object.freeze({ kind: 'user', id: actorId }),
+    // A card callback never states whether its chat is a direct message.
+    conversation: Object.freeze({ kind: 'unknown', id: conversationId }),
+    at,
+    card: Object.freeze({
+      // The form field name when the card has one, otherwise the component kind.
+      ...present('action', optionalCardText(action.name) ?? optionalCardText(action.tag)),
+      ...cardObject('value', action.value),
+      ...cardObject('formValue', action.form_value),
+      ...present('inputValue', action.input_value),
+      // Selects keep the standalone bridge's scalar/array semantics.
+      ...(action.option === undefined ? {} : { option: callbackSingleOption(action.option) }),
+      ...(action.options === undefined
+        ? {}
+        : { options: snapshot(callbackMultiOptionValues(action.options)) }),
+    }),
+    reply: Object.freeze({ messageId, conversationId, actorId }),
+    replay: providerRedelivery,
   });
 }
 

@@ -10,7 +10,7 @@ import { validAliasPayload } from '../plugin-src/host/channels/shared/bot-alias-
 const channels = [
   ['wecom', 'createWecomRpcHandler'], ['wecom-app', 'createWecomAppRpcHandler'],
   ['weixin', 'createWeixinRpcHandler'], ['feishu', 'createFeishuRpcHandler'],
-  ['dingtalk', 'createDingtalkRpcHandler'], ['qq', 'createQqRpcHandler'],
+  ['dingtalk', 'createDingtalkRpcHandler'],
   ['slack', 'createSlackRpcHandler'], ['telegram', 'createTelegramRpcHandler'],
   ['discord', 'createDiscordRpcHandler'], ['whatsapp', 'createWhatsappRpcHandler'],
   ['imessage', 'createIMessageRpcHandler'],

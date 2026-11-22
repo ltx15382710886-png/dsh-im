@@ -8,7 +8,7 @@ import { SET_MESSAGE_MODE_ENDPOINT } from '../src/channels/shared/message-mode.m
 
 const CHANNELS = [
   ['wecom', 'Wecom'], ['weixin', 'Weixin'], ['feishu', 'Feishu'], ['dingtalk', 'Dingtalk'],
-  ['qq', 'Qq'], ['slack', 'Slack'], ['telegram', 'Telegram'], ['discord', 'Discord'],
+  ['slack', 'Slack'], ['telegram', 'Telegram'], ['discord', 'Discord'],
   ['whatsapp', 'Whatsapp'], ['wecom-app', 'WecomApp'], ['imessage', 'IMessage'],
   ['email', 'Email'], ['matrix', 'Matrix'],
 ];

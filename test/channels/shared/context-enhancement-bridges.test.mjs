@@ -6,7 +6,6 @@ import { DingtalkHarnessBridge } from '../../../src/channels/dingtalk/dingtalk-b
 import { DiscordHarnessBridge } from '../../../src/channels/discord/discord-bridge.mjs';
 import { normalizeDiscordMessage } from '../../../src/channels/discord/discord-runtime.mjs';
 import { FeishuHarnessBridge } from '../../../src/channels/feishu/bridge.mjs';
-import { QqHarnessBridge } from '../../../src/channels/qq/qq-bridge.mjs';
 import { SlackHarnessBridge } from '../../../src/channels/slack/slack-bridge.mjs';
 import { normalizeSlackEvent } from '../../../src/channels/slack/slack-runtime.mjs';
 import { TelegramHarnessBridge } from '../../../src/channels/telegram/telegram-bridge.mjs';
@@ -17,7 +16,7 @@ import { WhatsappHarnessBridge } from '../../../src/channels/whatsapp/whatsapp-b
 import { normalizeWhatsappMessage } from '../../../src/channels/whatsapp/whatsapp-runtime.mjs';
 import { CONTEXT_ENHANCEMENT_FIELDS } from '../../../src/channels/shared/context-enhancement.mjs';
 
-const CHANNELS = ['wecom', 'weixin', 'feishu', 'dingtalk', 'qq', 'slack', 'telegram', 'discord', 'whatsapp'];
+const CHANNELS = ['wecom', 'weixin', 'feishu', 'dingtalk', 'slack', 'telegram', 'discord', 'whatsapp'];
 const TEXT_BRIDGES = { slack: SlackHarnessBridge, telegram: TelegramHarnessBridge,
   discord: DiscordHarnessBridge, whatsapp: WhatsappHarnessBridge };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
@@ -158,14 +157,6 @@ function fixture(channel, { contextEnhancement, onAsk, busyMessageMode = 'queue'
       downloadImage: async ({ downloadCode }) => { calls.push(['downloadImage', downloadCode]); return PNG; },
       downloadFile: async ({ downloadCode }) => { calls.push(['downloadFile', downloadCode]); return FILE; },
     } });
-  } else if (channel === 'qq') {
-    bridge = new QqHarnessBridge({ ...dependencies, ownerUserOpenid: '*', bot: { sendText },
-      fetchImpl: async (url) => {
-        calls.push(['fetch', String(url)]);
-        const isImage = String(url).endsWith('.png');
-        return new Response(isImage ? PNG : FILE, { headers: { 'content-type': isImage ? 'image/png' : 'text/plain' } });
-      },
-    });
   } else {
     bridge = new FeishuHarnessBridge({ ...dependencies, status: {}, allowedSenderOpenIds: new Set(['*']),
       // This shared suite asserts that approval/question replies are not
@@ -237,11 +228,6 @@ function fixture(channel, { contextEnhancement, onAsk, busyMessageMode = 'queue'
         conversationTitle: group ? '钉钉测试群' : undefined, isInAtList: true,
         sessionWebhook: 'https://oapi.dingtalk.com/robot/reply?ticket=test' };
       nameValue(value, 'senderNick');
-    } else if (channel === 'qq') {
-      value = { messageId: String(id), senderId: actor, kind: group ? 'group' : 'c2c', groupOpenid: 'chat',
-        rawEventType: group ? 'GROUP_AT_MESSAGE_CREATE' : 'C2C_MESSAGE_CREATE', senderIsBot: false, content: text,
-        replyTarget: { scope: group ? 'group' : 'c2c', targetId: group ? 'chat' : actor, msgId: String(id) } };
-      nameValue(value, 'senderName');
     } else {
       value = { sender: { sender_type: 'user', sender_id: { open_id: actor } }, message: {
         message_id: String(id), message_type: 'text', chat_id: 'chat', chat_type: group ? 'group' : 'p2p',
@@ -264,8 +250,6 @@ function fixture(channel, { contextEnhancement, onAsk, busyMessageMode = 'queue'
           isReplyMsg: true,
           repliedMsg: { msgId: 'quoted-id', msgType: 'text', content: JSON.stringify({ text: 'quoted body' }) },
         };
-      } else if (channel === 'qq') {
-        value.refMsgIdx = 'quoted-id';
       } else if (channel === 'feishu') {
         value.message.parent_id = 'quoted-id';
       }
@@ -290,11 +274,6 @@ function fixture(channel, { contextEnhancement, onAsk, busyMessageMode = 'queue'
       value.msgtype = media === 'file' ? 'file' : 'richText';
       value.content = media === 'file' ? { downloadCode: 'file-one', fileName: 'report.txt' }
         : { richText: [{ text }, ...imageNames.map((downloadCode) => ({ type: 'picture', downloadCode }))] };
-    } else if (channel === 'qq') {
-      value.attachments = [
-        ...imageNames.map((name) => ({ filename: name, url: `https://gchat.qpic.cn/${name}`, content_type: 'image/png' })),
-        ...(includeFile ? [{ filename: 'report.txt', url: 'https://gchat.qpic.cn/report.txt', content_type: 'text/plain' }] : []),
-      ];
     } else {
       value.message.message_type = media === 'file' ? 'file' : 'post';
       value.message.content = JSON.stringify(media === 'file' ? { file_key: 'file-one', file_name: 'report.txt' }
@@ -346,12 +325,12 @@ for (const channel of CHANNELS) {
       await current.bridge.accept(current.event(1, 'hello', { kind }));
       const chatId = channel === 'telegram' ? '100'
         : channel === 'whatsapp' ? (kind === 'group' ? 'chat@g.us' : 'actor@s.whatsapp.net')
-          : channel === 'wecom' || channel === 'qq' || channel === 'weixin'
+          : channel === 'wecom' || channel === 'weixin'
             ? (kind === 'group' ? 'chat' : 'actor') : 'chat';
       const expected = {
         channel, conversationType: kind,
         senderId: channel === 'telegram' ? '42' : channel === 'whatsapp' ? 'actor@s.whatsapp.net' : 'actor',
-        ...(['dingtalk', 'telegram', 'discord', 'whatsapp'].includes(channel) || (channel === 'qq' && kind === 'group')
+        ...(['dingtalk', 'telegram', 'discord', 'whatsapp'].includes(channel)
           ? { senderName: 'Ada' } : {}),
         ...(channel === 'dingtalk' && kind === 'group' ? { conversationTitle: '钉钉测试群' } : {}),
         ...(channel === 'telegram' && kind === 'group' ? { conversationTitle: 'Telegram群' } : {}),

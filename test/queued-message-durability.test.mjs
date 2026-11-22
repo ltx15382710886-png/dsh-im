@@ -5,9 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { ConversationStateStore } from '../src/channels/shared/conversation-state-store.mjs';
-import { QqStateStore } from '../src/channels/qq/state-store.mjs';
 import { TelegramHarnessBridge } from '../src/channels/telegram/telegram-bridge.mjs';
-import { QqHarnessBridge } from '../src/channels/qq/qq-bridge.mjs';
 
 const logger = { info() {}, warn() {}, error() {} };
 
@@ -27,24 +25,6 @@ const channels = {
       messageId: id, content: text, senderId: 'owner', senderIsBot: false,
       kind: 'direct', conversationId: 'chat', addressed: true, plainText: true,
       replyTarget: { chatId: 'chat' },
-    }),
-  },
-  qq: {
-    Store: QqStateStore,
-    create: ({ harness, state, send }) => new QqHarnessBridge({
-      harness, state, logger, ownerUserOpenid: 'owner',
-      bot: {
-        appId: 'app',
-        sendText: async (target, text) => {
-          send(target, text);
-          return { messageId: 'out' };
-        },
-      },
-    }),
-    message: (id, text) => ({
-      kind: 'c2c', rawEventType: 'C2C_MESSAGE_CREATE', senderId: 'owner', senderIsBot: false,
-      messageId: id, content: text,
-      replyTarget: { scope: 'c2c', targetId: 'owner', msgId: id },
     }),
   },
 };
@@ -152,8 +132,8 @@ for (const [channel, fixture] of Object.entries(channels)) {
     const inFlightEntry = persisted.pendingMessages.find((entry) => entry.messageId === 'one');
     assert.equal(queuedEntry.submitted, false);
     assert.equal(queuedEntry.text, 'queued task');
-    assert.equal(queuedEntry.kind, channel === 'qq' ? 'c2c' : 'direct');
-    assert.equal(queuedEntry.key, channel === 'qq' ? 'c2c:owner' : 'direct:chat');
+    assert.equal(queuedEntry.kind, 'direct');
+    assert.equal(queuedEntry.key, 'direct:chat');
     assert.equal(inFlightEntry.submitted, true);
 
     // 2) Simulated restart: a fresh bridge over the same state file replays the

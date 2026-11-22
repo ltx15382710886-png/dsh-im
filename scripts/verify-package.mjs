@@ -40,7 +40,7 @@ const required = [
   'plugin-src/host/channels/feishu/index.mjs',
   'plugin-src/host/channels/weixin/index.mjs',
   'plugin-src/host/channels/dingtalk/index.mjs',
-  'plugin-src/host/channels/qq/index.mjs',
+  'plugin-src/host/channels/wecom-app/index.mjs',
   'plugin-src/host/channels/slack/index.mjs',
   'plugin-src/host/channels/wecom/index.mjs',
   'plugin-src/host/channels/telegram/index.mjs',
@@ -48,10 +48,11 @@ const required = [
   'plugin-src/host/channels/whatsapp/index.mjs',
   'plugin-src/host/channels/matrix/index.mjs',
   'plugin-src/client/channels/matrix/index.js',
+  'src/channels/feishu/card-callback.mjs',
   'src/channels/feishu/feishu-runtime.mjs',
   'src/channels/weixin/weixin-runtime.mjs',
   'src/channels/dingtalk/dingtalk-runtime.mjs',
-  'src/channels/qq/qq-runtime.mjs',
+  'src/channels/wecom-app/wecom-app-runtime.mjs',
   'src/channels/slack/slack-runtime.mjs',
   'src/channels/wecom/wecom-runtime.mjs',
   'src/channels/telegram/telegram-runtime.mjs',
@@ -205,10 +206,23 @@ if (!client.includes('container-type: inline-size')
   || !client.includes('@container (max-width: 680px)')) {
   throw new Error('client bundle does not contain the narrow-panel DingTalk QR layout');
 }
-for (const marker of ['/feishu', '/weixin', '/dingtalk', '/wecom', '/qq', '/slack', '/telegram', '/discord', '/whatsapp', '/matrix']) {
+for (const marker of ['/feishu', '/wecom', '/wecom-app']) {
   if (!host.includes(marker)) {
     throw new Error(`host bundle does not contain the internal ${marker} RPC provider`);
   }
+}
+// The settings rail may only offer channels the Host actually registers: a tab
+// without a Host RPC opens a panel that cannot load anything.
+const tabBlock = /const CHANNELS = Object\.freeze\(\[([\s\S]*?)\n\]\);/u.exec(clientEntrySource)?.[1];
+if (!tabBlock) throw new Error('client entry no longer declares its settings tab list');
+const tabIds = [...tabBlock.matchAll(/\{\s*id:\s*["']([^"']+)["']/gu)].map((match) => match[1]);
+const registryBlock = /const channels = \[([\s\S]*?)\n  \];/u.exec(hostSource)?.[1];
+if (!registryBlock) throw new Error('host entry no longer declares its channel registry');
+const registryIds = [...registryBlock.matchAll(/\[\s*["']([^"']+)["']/gu)].map((match) => match[1]);
+const sortedTabs = [...tabIds].sort();
+const sortedRegistry = [...registryIds].sort();
+if (JSON.stringify(sortedTabs) !== JSON.stringify(sortedRegistry)) {
+  throw new Error(`settings tabs (${sortedTabs.join(', ')}) must match the Host channel registry (${sortedRegistry.join(', ')})`);
 }
 for (const marker of ['update.status', 'update.check', 'update.install']) {
   if (!host.includes(marker) || !client.includes(marker)) {
@@ -241,8 +255,6 @@ for (const name of ['@xmanrui/dsh-feishu', '@xmanrui/dsh-weixin', '@xmanrui/dsh-
 }
 const directDependencies = {
   'dingtalk-stream': '2.1.4',
-  '@tencent-connect/qqbot-connector': '1.2.0',
-  '@tencent-connect/qqbot-nodejs': '1.0.4',
   '@wecom/aibot-node-sdk': '1.0.7',
   qrcode: '1.5.4',
   undici: '7.30.1',
@@ -268,14 +280,40 @@ for (const [name, version] of Object.entries(bundledBuildDependencies)) {
 if (lock.packages?.['node_modules/protobufjs']?.dev !== true) {
   throw new Error('protobufjs must remain build-only in the package lock');
 }
+// DSH reads engines.dsh before loading a plugin, so this is the only place the
+// pinned fork refuses a different Host version.
+if (manifest.engines?.dsh !== '0.2.2-rc.1') {
+  throw new Error('package manifest must pin engines.dsh to the supported DSH release');
+}
+if (typeof manifest.engines?.node !== 'string' || !manifest.engines.node.startsWith('>=')) {
+  throw new Error('package manifest must keep its engines.node floor');
+}
+if (lock.packages?.['']?.engines?.dsh !== '0.2.2-rc.1') {
+  throw new Error('package lock must carry the pinned engines.dsh gate');
+}
 if (manifest.bin?.['dsh-im'] !== 'bin/dsh-im.mjs') {
   throw new Error('package manifest must publish the dsh-im executable');
 }
 if (/(?:from\s*|import\s*\(|require\s*\()\s*["'](?:@larksuiteoapi\/node-sdk|@whiskeysockets\/baileys|https-proxy-agent|protobufjs)(?:\/[^"']*)?["']/.test(host)) {
   throw new Error('host bundle must not import a bundled SDK, proxy agent, or protobufjs at runtime');
 }
-if (!/(?:from\s*|import\s*\()\s*["']undici["']/.test(host)) {
-  throw new Error('host bundle must retain undici as an external runtime dependency');
+// This fork registers only Feishu and WeCom. A channel left out of the
+// registry must not reach the Host bundle, or esbuild would ship its SDK again.
+const unregisteredRuntimeSdks = [
+  '@tencent-connect/qqbot-nodejs',
+  '@tencent-connect/qqbot-connector',
+  'dingtalk-stream',
+  'imapflow',
+  'mailparser',
+  'nodemailer',
+  'undici',
+  '@matrix-org/olm',
+];
+for (const name of unregisteredRuntimeSdks) {
+  const specifier = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (new RegExp(`(?:from\\s*|import\\s*\\()\\s*["']${specifier}(?:/[^"']*)?["']`).test(host)) {
+    throw new Error(`host bundle imports ${name} for a channel this fork does not register`);
+  }
 }
 if (process.platform !== 'win32' && (executable.mode & 0o111) === 0) {
   throw new Error('dsh-im CLI is not executable');

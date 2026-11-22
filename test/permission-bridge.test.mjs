@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FeishuHarnessBridge } from '../src/channels/feishu/bridge.mjs';
-import { QqHarnessBridge } from '../src/channels/qq/qq-bridge.mjs';
 import { directAccessPolicy } from './channels/access-policy-fixture.mjs';
 
 function fixture(channel, canExecuteCommands = true) {
@@ -53,22 +52,11 @@ function fixture(channel, canExecuteCommands = true) {
           : { text: content }),
       },
     });
-  } else {
-    bridge = new QqHarnessBridge({
-      bot: { sendText: async (_target, text) => replies.push(text) },
-      ownerUserOpenid: 'owner', harness, state, accessPolicy,
-    });
-    event = (id, content, media) => ({
-      kind: 'c2c', rawEventType: 'C2C_MESSAGE_CREATE', senderId: 'owner',
-      messageId: id, content,
-      replyTarget: { scope: 'c2c', targetId: 'owner', msgId: id },
-      ...(media ? { attachments: [{ content_type: 'image/png', url: 'https://example.com/a.png' }] } : {}),
-    });
   }
   return { bridge, event, replies, commands, started, finishTurn };
 }
 
-for (const channel of ['feishu', 'qq']) {
+for (const channel of ['feishu']) {
   test(`${channel} dispatches numbered permission commands locally and deduplicates them`, async () => {
     const f = fixture(channel);
     await f.bridge.accept(f.event('list', '/permissionlist'));

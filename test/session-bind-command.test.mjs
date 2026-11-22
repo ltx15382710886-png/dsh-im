@@ -203,14 +203,13 @@ test('the shared bridge binds locally with its conversation key and never prompt
   assert.equal(seen.has('message-session-bind'), true);
 });
 
-test('all nine channel bridges advertise /session and pass their current conversation key', async () => {
+test('all eight channel bridges advertise /session and pass their current conversation key', async () => {
   const bridgeFamilies = [
     ['../src/channels/shared/text-harness-bridge.mjs', 'conversationKey'],
     ['../src/channels/weixin/weixin-bridge.mjs', 'key'],
     ['../src/channels/feishu/bridge.mjs', 'key'],
     ['../src/channels/dingtalk/dingtalk-bridge.mjs', 'key'],
     ['../src/channels/wecom/wecom-bridge.mjs', 'key'],
-    ['../src/channels/qq/qq-bridge.mjs', 'key'],
   ];
   for (const [file, key] of bridgeFamilies) {
     const source = await readFile(new URL(file, import.meta.url), 'utf8');
@@ -244,7 +243,6 @@ test('every non-text bridge lists the session-navigation commands in its help', 
     '../src/channels/wecom/wecom-bridge.mjs',
     '../src/channels/wecom-app/wecom-app-bridge.mjs',
     '../src/channels/weixin/weixin-bridge.mjs',
-    '../src/channels/qq/qq-bridge.mjs',
     '../src/channels/feishu/feishu-cards.mjs',
   ];
   for (const file of files) {

@@ -13,7 +13,7 @@ async function flush() { for (let i = 0; i < 15; i++) await Promise.resolve(); }
 const channels = [
   ['wecom', 'WecomSettingsTab'], ['wecom-app', 'WecomAppSettingsTab'],
   ['weixin', 'WeixinSettingsTab'], ['feishu', 'FeishuSettingsTab'],
-  ['dingtalk', 'DingtalkSettingsTab'], ['qq', 'QqSettingsTab'],
+  ['dingtalk', 'DingtalkSettingsTab'],
   ['slack', 'SlackSettingsTab'], ['telegram', 'TelegramSettingsTab'],
   ['discord', 'DiscordSettingsTab'], ['whatsapp', 'WhatsappSettingsTab'], ['imessage', 'IMessageSettingsTab'],
 ];

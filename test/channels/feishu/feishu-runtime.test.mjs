@@ -713,13 +713,49 @@ test('FeishuRuntime drains failed and idle WS resources before creating a replac
   await runtime.stop();
 });
 
-function probeAction({ messageId = 'message-1', nonce, operatorOpenId = 'ou_owner' } = {}) {
+function probeAction({ messageId = 'message-1', nonce, operatorOpenId = 'ou_owner', asJson = false } = {}) {
+  const value = { action: 'repair_verify', nonce };
   return {
     operator: { open_id: operatorOpenId },
-    action: { value: { action: 'repair_verify', nonce } },
+    // The SDK forwards the button value as an object or as its JSON text.
+    action: { value: asJson ? JSON.stringify(value) : value },
     context: { open_message_id: messageId },
   };
 }
+
+test('external-consumer mode resolves a repair probe before forwarding card actions', async () => {
+  const accepted = [];
+  const runtime = await startRuntimeForProbe({
+    consumerMode: 'external-consumer',
+    acceptExternal: async (event) => { accepted.push(event); return { accepted: true }; },
+    state: {},
+    harness: { async ensureRunning() {} },
+  });
+  const probe = runtime.beginCardActionProbe({ expectedOperatorOpenId: 'ou_owner', timeoutMs: 1_000 });
+  await new Promise((resolve) => setImmediate(resolve));
+  const card = JSON.parse(FakeClient.sent[0].data.content);
+  const nonce = card.body.elements[1].columns[0].elements[0].behaviors[0].value.nonce;
+  const dispatch = FakeWSClient.instances[0].dispatcher.handlers['card.action.trigger'];
+
+  // A card that is not this probe still reaches the read-only consumer.
+  const unrelated = probeAction({ messageId: 'message-other', nonce: 'unrelated-nonce' });
+  await dispatch(unrelated);
+  assert.deepEqual(accepted, [unrelated]);
+  assert.equal(runtime.status.cardActionProbesVerified, 0);
+
+  // The exact message, nonce and operator tuple resolves the repair itself, so
+  // the consumer never sees it. The JSON-string value parses the same way.
+  assert.equal(dispatch(probeAction({ nonce, asJson: true })), undefined);
+  assert.deepEqual(await probe, {
+    verified: true,
+    messageId: 'message-1',
+    operatorOpenId: 'ou_owner',
+  });
+  assert.deepEqual(accepted, [unrelated]);
+  assert.equal(runtime.status.cardActionsReceived, 2);
+  assert.equal(runtime.status.cardActionProbesVerified, 1);
+  await runtime.stop();
+});
 
 test('FeishuRuntime dispatcher ACKs immediately while card work is still pending', async () => {
   const seen = new Set();
@@ -935,16 +971,18 @@ test('FeishuRuntime resolves a card-action probe only for the exact message, non
   dispatch(probeAction({ messageId: 'message-other', nonce }));
   dispatch(probeAction({ nonce: `${nonce}x` }));
   dispatch(probeAction({ nonce, operatorOpenId: 'ou_other' }));
+  dispatch(probeAction({ nonce: `${nonce}y`, asJson: true }));
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(settled, false);
 
-  dispatch(probeAction({ nonce }));
+  // A JSON-string value carries the same proof as the object form.
+  dispatch(probeAction({ nonce, asJson: true }));
   assert.deepEqual(await probe, {
     verified: true,
     messageId: 'message-1',
     operatorOpenId: 'ou_owner',
   });
-  assert.equal(runtime.status.cardActionsReceived, 4);
+  assert.equal(runtime.status.cardActionsReceived, 5);
   assert.equal(runtime.status.cardActionProbesVerified, 1);
   assert.equal(FakeClient.sent.length, 2);
   assert.deepEqual(FakeClient.sent[1], {
@@ -1035,13 +1073,16 @@ test('FeishuRuntime rejects imprecise probe operators and probes before connecti
 });
 
 
-test('external group handler awaits durable acceptance and cannot start the native bridge or card actions', async () => {
+test('external text and card handlers both await durable acceptance and cannot start the native bridge', async () => {
   let calls = 0;
+  const handled = [];
   const committed = deferred();
   const runtime = new FeishuRuntime({
     lark: fakeLark(), appId: 'app', appSecret: 'secret', ownerOpenIds: ['*'],
     consumerMode: 'external-consumer',
-    acceptExternal: async () => { calls++; await committed.promise; return { accepted: true }; },
+    acceptExternal: async (event) => {
+      calls++; handled.push(event); await committed.promise; return { accepted: true };
+    },
     harness: { async ensureRunning() {}, ask() { throw new Error('native bridge must not execute'); } },
     state: { hasSeen() { throw new Error('standalone state must not be consulted'); } },
   });
@@ -1053,10 +1094,23 @@ test('external group handler awaits durable acceptance and cannot start the nati
   const pending = socket.dispatcher.handlers['im.message.receive_v1']({ message: { chat_type: 'group', thread_id: 'thread' } }).then(() => { acknowledged = true; });
   await Promise.resolve();
   assert.equal(calls, 1); assert.equal(acknowledged, false);
-  socket.dispatcher.handlers['card.action.trigger']({});
-  assert.equal(runtime.status.cardActionsReceived, 0);
-  committed.resolve(); await pending;
+  const cardPayload = {
+    operator: { open_id: 'ou_owner' },
+    action: { tag: 'button', value: { action: 'help' } },
+    context: { open_message_id: 'message-1', open_chat_id: 'oc_chat' },
+  };
+  let cardAcknowledged = false;
+  const card = socket.dispatcher.handlers['card.action.trigger'](cardPayload)
+    .then(() => { cardAcknowledged = true; });
+  await Promise.resolve();
+  assert.equal(calls, 2);
+  assert.deepEqual(handled, [{ message: { chat_type: 'group', thread_id: 'thread' } }, cardPayload]);
+  assert.equal(runtime.status.cardActionsReceived, 1);
+  assert.match(runtime.status.lastCardActionAt, /^\d{4}-\d{2}-\d{2}T/);
+  assert.equal(cardAcknowledged, false);
+  committed.resolve(); await Promise.all([pending, card]);
   assert.equal(acknowledged, true);
+  assert.equal(cardAcknowledged, true);
   await runtime.stop();
 });
 
