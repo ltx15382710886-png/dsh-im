@@ -84,7 +84,10 @@ function defaultSleep(ms) {
  * fail 方向永远是旧路径：钩子自己绝不把未命中的消息放进 DSH。
  */
 export function createRolloutForwarder({ config, logger = console, sleepImpl = defaultSleep }) {
-  if (!config) throw new TypeError('createRolloutForwarder requires a config');
+  // 工厂自己守不变量：调用方传裸对象也必须过同一份归一化（含 timeoutMs 默认值）。
+  const normalized = normalizeRolloutForwardConfig(config);
+  if (!normalized) throw new TypeError('createRolloutForwarder requires a valid rolloutForward config');
+  config = normalized;
 
   async function readTeacher(senderOpenId) {
     let data;
