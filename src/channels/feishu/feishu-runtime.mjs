@@ -12,6 +12,7 @@ import {
   syncSlashCommands,
 } from './slash-command-registry.mjs';
 import { normalizeSlashPanelConfig, feishuSlashManifest } from './slash-command-panel.mjs';
+import { createRolloutForwarder } from './rollout-forward.mjs';
 import { channelCapabilities } from '../shared/channel-capabilities.mjs';
 import {
   connectionTestTargetUnavailable,
@@ -124,6 +125,7 @@ export class FeishuRuntime {
   #stepCardPanels;
   #voice = null;
   #sessionSyncTargetsFor;
+  #rolloutForward = null;
   #ownerOpenIds;
   #harness;
   #state;
@@ -180,6 +182,7 @@ export class FeishuRuntime {
     stepPushMode = 'post',
     stepCardPanels,
     voice = null,
+    rolloutForward = null,
     sessionSyncTargetsFor = null,
     ownerOpenId,
     ownerOpenIds,
@@ -232,6 +235,10 @@ export class FeishuRuntime {
       : createVoice({ settings: voice.config, secret: voice.secret, logger });
     this.#sessionSyncTargetsFor = typeof sessionSyncTargetsFor === 'function'
       ? sessionSyncTargetsFor
+      : null;
+    // 灰度分流钩子（E11 #156）：null = 未配置，入站路径与之前完全一致。
+    this.#rolloutForward = rolloutForward
+      ? createRolloutForwarder({ config: rolloutForward, logger })
       : null;
     this.#ownerOpenIds = normalizedOwners;
     this.#harness = harness;
@@ -426,7 +433,22 @@ export class FeishuRuntime {
               throw Object.assign(new Error('consumer-unavailable'), { code: 'consumer-unavailable' });
             return this.#acceptExternal(event, { signal });
           }
-          if (isCurrentStart()) void bridge.accept(event);
+          if (!isCurrentStart()) return;
+          // 灰度分流（E11 #156）：只拦私聊；命中 dsh 才进入准入判定，其余转发
+          // Hermes。群消息与非私聊事件不经过本钩子，维持现状。
+          if (this.#rolloutForward && event?.message?.chat_type === 'p2p') {
+            void this.#rolloutForward.route(event).then((proceed) => {
+              if (proceed && isCurrentStart()) void bridge.accept(event);
+            }, (error) => {
+              this.#logger.error?.(
+                '[dsh-feishu-rollout] 分流钩子异常：'
+                  + `message_id=${event?.message?.message_id ?? '-'} `
+                  + `error=${error?.message ?? error}`,
+              );
+            });
+            return;
+          }
+          void bridge.accept(event);
         },
         'im.message.reaction.created_v1': () => undefined,
         'im.message.reaction.deleted_v1': () => undefined,

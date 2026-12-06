@@ -283,6 +283,7 @@ export async function createProductionController(ctx, config = {}, internals = {
         stepPushMode: botConfig.stepPushMode,
         stepCardPanels: botConfig.stepCardPanels,
         voice: voiceSource,
+        rolloutForward: botConfig.rolloutForward,
         sessionSyncTargetsFor: sessionSyncTargetsFor,
         ownerOpenIds: botConfig.ownerOpenIds ?? [botConfig.ownerOpenId],
         harness: workspaceScope.harness,

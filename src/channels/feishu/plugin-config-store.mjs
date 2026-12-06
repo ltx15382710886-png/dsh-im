@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import { normalizeFeishuGroupResponseMode } from './group-response-mode.mjs';
 import { normalizeFeishuStepPushMode, normalizeFeishuStepCardPanels } from './step-push-mode.mjs';
 import { normalizeFeishuVoiceConfig } from './voice-config.mjs';
+import { normalizeRolloutForwardConfig } from './rollout-forward.mjs';
 import { normalizeSlashPanelConfig } from './slash-command-panel.mjs';
 
 export const LEGACY_FEISHU_SECRET_REF = 'DSH_FEISHU_APP_SECRET';
@@ -38,6 +39,10 @@ function normalizeBot(value, { legacy = false } = {}) {
   if (!id || !secretRef) return null;
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(secretRef)) return null;
   const domain = value.domain === 'lark' ? 'lark' : 'feishu';
+  // 灰度分流钩子（E11 #156）：未配置 = undefined（零改动路径）；配置了但形状不对
+  // 必须按非法 bot 拒绝，不能静默当成未配置——那会把未灰度的老师放进 DSH。
+  const rolloutForward = normalizeRolloutForwardConfig(value.rolloutForward);
+  if (rolloutForward === null) return null;
   return Object.freeze({
     id,
     consumerMode: value.consumerMode === 'external-consumer' ? 'external-consumer' : 'standalone',
@@ -55,6 +60,7 @@ function normalizeBot(value, { legacy = false } = {}) {
     stepPushMode: normalizeFeishuStepPushMode(value.stepPushMode),
     stepCardPanels: normalizeFeishuStepCardPanels(value.stepCardPanels),
     voice: normalizeFeishuVoiceConfig(value.voice),
+    rolloutForward: rolloutForward ?? null,
     slashPanel: normalizeSlashPanelConfig(value.slashPanel),
     groupMessagePermissionGranted: value.groupMessagePermissionGranted === true,
     deletionPending: value.deletionPending === true,
