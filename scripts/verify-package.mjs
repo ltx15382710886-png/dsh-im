@@ -311,13 +311,13 @@ if (lock.packages?.['node_modules/protobufjs']?.dev !== true) {
 }
 // DSH reads engines.dsh before loading a plugin, so this is the only place the
 // pinned fork refuses a different Host version.
-if (manifest.engines?.dsh !== '0.2.2-rc.1') {
+if (manifest.engines?.dsh !== '0.2.2-rc.5') {
   throw new Error('package manifest must pin engines.dsh to the supported DSH release');
 }
 if (typeof manifest.engines?.node !== 'string' || !manifest.engines.node.startsWith('>=')) {
   throw new Error('package manifest must keep its engines.node floor');
 }
-if (lock.packages?.['']?.engines?.dsh !== '0.2.2-rc.1') {
+if (lock.packages?.['']?.engines?.dsh !== '0.2.2-rc.5') {
   throw new Error('package lock must carry the pinned engines.dsh gate');
 }
 if (manifest.bin?.['dsh-im'] !== 'bin/dsh-im.mjs') {
