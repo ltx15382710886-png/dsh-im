@@ -70,12 +70,12 @@ export function createImHostPlugin(internals = {}) {
   const disabledChannels = new Set(
     typeof __DSH_IM_DISABLED_CHANNELS__ === 'undefined' ? [] : __DSH_IM_DISABLED_CHANNELS__,
   );
-  const channels = allChannels.filter(([channel]) => !disabledChannels.has(channel));
+  const activeChannels = channels.filter(([channel]) => !disabledChannels.has(channel));
   return Object.freeze({
     name,
     inject,
     async apply(ctx, config = {}) {
-      const unavailableSessionSyncChannels = channels
+      const unavailableSessionSyncChannels = activeChannels
         .map(([channel]) => channel)
         .filter((channel) => config[channel]?.harnessBaseUrl !== undefined);
       const deliveryService = makeDeliveryService({
@@ -228,7 +228,7 @@ export function createImHostPlugin(internals = {}) {
     const failures = [];
     // Each channel mounts its management RPC before awaiting initialization.
     // Start them together so a slow channel cannot leave later routes absent.
-    await Promise.all(channels.map(async ([channel, start]) => {
+    await Promise.all(activeChannels.map(async ([channel, start]) => {
       try {
         await start(ctx, channelConfig(config, channel, deliveryService));
       } catch (error) {
@@ -236,7 +236,7 @@ export function createImHostPlugin(internals = {}) {
         logger.error?.(`[dsh-im] failed to activate ${channel}; continuing with the remaining channels`, error);
       }
     }));
-    if (failures.length === channels.length) {
+    if (failures.length === activeChannels.length) {
       throw new AggregateError(failures, 'dsh-im failed to activate every channel');
     }
     if (typeof ctx?.on === 'function') {

@@ -1,6 +1,6 @@
 {
   "name": "@xmanrui/dsh-im",
-  "version": "5.10.0-andrew.1",
+  "version": "5.12.0-andrew.1",
   "icon": "./assets/logo-plugin-message-link-gradient.webp",
   "description": "把飞书、企业微信接入 DSH。Connect Feishu and WeCom to DSH.",
   "keywords": [
